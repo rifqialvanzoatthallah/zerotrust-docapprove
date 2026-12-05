@@ -1,0 +1,12 @@
+{
+  "name": "docapprove-before-frontend",
+  "version": "1.0.0",
+  "description": "Frontend Web Baseline (Perimeter Tradisional - Sebelum Zero Trust)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

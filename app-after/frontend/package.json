@@ -1,0 +1,12 @@
+{
+  "name": "docapprove-zerotrust-frontend",
+  "version": "2.0.0",
+  "description": "Frontend Web Zero Trust (Entra ID OIDC + MFA via MSAL.js)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

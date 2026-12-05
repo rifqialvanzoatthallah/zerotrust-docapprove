@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DocApprove</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
+  <script src="/config.js"></script>
+  <style>
+    :root {
+      --ink: #16213a; --text: #1c2535; --muted: #5d6879; --line: #dde2ea;
+      --paper: #f4f5f7; --surface: #fff; --primary: #264fa8; --primary-dark: #1d3f89;
+      --ok: #1c6b45; --warn: #9a5b00; --bad: #b0302a;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { font-size: 15px; }
+    body { margin: 0; font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; color: var(--text); background: var(--paper); font-variant-numeric: tabular-nums; }
+    h1, h2, h3, p { margin: 0; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    /* Tombol */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; font: inherit; font-size: 14px; font-weight: 600; border-radius: 6px; border: 1px solid transparent; cursor: pointer; }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-dark); }
+    .btn-outline { background: var(--surface); border-color: #c5ccd8; color: var(--text); }
+    .btn-outline:hover:not(:disabled) { background: #f0f2f6; }
+    .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+    .btn-approve { background: var(--surface); border-color: #9cc5ae; color: var(--ok); }
+    .btn-approve:hover:not(:disabled) { background: #eaf5ee; }
+    .link-btn { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
+    .link-btn:hover { text-decoration: underline; }
+
+    /* Layar sebelum masuk */
+    .gate { min-height: 100vh; display: grid; grid-template-columns: minmax(360px, 5fr) 6fr; }
+    .gate-side { background: var(--ink); color: #e8ecf5; padding: 40px 48px; display: flex; flex-direction: column; gap: 56px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; }
+    .mark { width: 30px; height: 30px; border-radius: 7px; background: var(--primary); display: grid; place-items: center; color: #fff; }
+    .gate-side h2 { font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.015em; max-width: 14em; }
+    .path { list-style: none; margin: 28px 0 0; padding: 0; max-width: 30em; }
+    .path li { position: relative; padding: 0 0 26px 30px; }
+    .path li:last-child { padding-bottom: 0; }
+    .path li::before { content: ""; position: absolute; left: 4px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: #8fb0ff; }
+    .path li::after { content: ""; position: absolute; left: 8.5px; top: 22px; bottom: -3px; width: 1px; background: #3a4767; }
+    .path li:last-child::after { display: none; }
+    .path b { display: block; font-weight: 600; }
+    .path span { display: block; font-size: 14px; color: #a9b4cc; }
+    .gate-main { display: flex; align-items: center; padding: 48px; }
+    .gate-form { width: 100%; max-width: 380px; margin: 0 auto; }
+    .gate-form h1 { font-size: 26px; font-weight: 600; letter-spacing: -.015em; margin-bottom: 8px; }
+    .gate-form p { color: var(--muted); margin-bottom: 24px; }
+    .gate-form .btn { width: 100%; height: 42px; }
+    .gate-form .note { font-size: 13px; margin: 16px 0 0; }
+
+    /* Kerangka aplikasi */
+    .shell { min-height: 100vh; display: grid; grid-template-columns: 248px 1fr; }
+    .rail { background: var(--surface); border-right: 1px solid var(--line); padding: 24px 16px; display: flex; flex-direction: column; gap: 28px; position: sticky; top: 0; height: 100vh; }
+    .rail .brand { padding: 0 8px; }
+    .nav { display: flex; flex-direction: column; gap: 2px; }
+    .nav button { text-align: left; font: inherit; font-weight: 500; color: var(--muted); background: none; border: 0; border-radius: 6px; padding: 9px 12px; cursor: pointer; }
+    .nav button:hover { background: #f0f2f6; color: var(--text); }
+    .nav button[aria-current="page"] { background: #e9eefb; color: var(--primary-dark); font-weight: 600; }
+    .me { margin-top: auto; border-top: 1px solid var(--line); padding: 16px 8px 0; display: grid; gap: 2px; }
+    .me-name { font-weight: 600; overflow-wrap: anywhere; }
+    .me-mail, .me-roles { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+    .me .btn { margin-top: 12px; }
+    .content { padding: 36px 40px 56px; max-width: 1120px; width: 100%; }
+    .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+    .page-head h1 { font-size: 24px; font-weight: 600; letter-spacing: -.015em; }
+    .page-head p { color: var(--muted); margin-top: 2px; max-width: 56ch; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+    input[type="search"], .field input, .field textarea { font: inherit; font-size: 14px; color: var(--text); background: var(--surface); border: 1px solid #c5ccd8; border-radius: 6px; padding: 8px 10px; width: 100%; }
+    input[type="search"] { max-width: 320px; height: 38px; }
+    input::placeholder, textarea::placeholder { color: #8a94a4; }
+
+    /* Tabel */
+    .table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); padding: 11px 16px; background: #f8f9fb; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    td { padding: 13px 16px; border-bottom: 1px solid #edf0f4; vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+    .sub { display: block; font-size: 13px; color: var(--muted); }
+    .title { font-weight: 600; }
+    .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+    .st { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+    .st-ok { color: var(--ok); } .st-wait { color: var(--warn); } .st-bad { color: var(--bad); } .st-info { color: var(--muted); font-weight: 500; }
+    tr.alert td { background: #fdf4f3; }
+    .code { font-weight: 600; }
+
+    /* Dialog pengajuan */
+    dialog { border: 0; border-radius: 10px; padding: 0; width: min(520px, calc(100vw - 32px)); color: var(--text); box-shadow: 0 20px 50px rgba(22, 33, 58, .28); }
+    dialog::backdrop { background: rgba(22, 33, 58, .45); }
+    dialog[open] { animation: pop .16s ease-out; }
+    @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+    .dlg-head { padding: 20px 24px 4px; }
+    .dlg-head h2 { font-size: 19px; font-weight: 600; }
+    .dlg-head p { color: var(--muted); font-size: 14px; }
+    .dlg-body { padding: 16px 24px; display: grid; gap: 14px; }
+    .field label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+    .field .hint { font-size: 13px; color: var(--muted); margin-top: 3px; }
+    .field textarea { min-height: 84px; resize: vertical; }
+    .field input[type="file"] { padding: 6px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 24px 20px; border-top: 1px solid var(--line); }
+
+    /* Notifikasi */
+    #toasts { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 50; width: min(380px, calc(100vw - 40px)); }
+    .toast { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 6px; padding: 11px 14px; font-size: 14px; box-shadow: 0 6px 20px rgba(22, 33, 58, .16); cursor: pointer; animation: pop .16s ease-out; }
+    .toast.err { border-left-color: var(--bad); }
+
+    @media (max-width: 860px) {
+      .gate { grid-template-columns: 1fr; }
+      .gate-side { padding: 28px 24px; gap: 28px; }
+      .gate-side h2 { font-size: 22px; }
+      .gate-main { padding: 32px 24px; }
+      .shell { grid-template-columns: 1fr; }
+      .rail { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+      .nav { flex-direction: row; order: 3; width: 100%; }
+      .me { margin: 0 0 0 auto; border: 0; padding: 0; text-align: right; }
+      .me-mail, .me-roles { display: none; }
+      .me .btn { margin-top: 4px; }
+      .content { padding: 24px 16px 40px; }
+    }
+    @media (prefers-reduced-motion: reduce) { dialog[open], .toast { animation: none; } }
+  </style>
+</head>
+<body>
+
+  <!-- Sebelum masuk -->
+  <div class="gate" id="gate">
+    <section class="gate-side">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="m9 15 2 2 4-4"/></svg></span>
+        DocApprove
+      </div>
+      <div>
+        <h2>Setiap permintaan diperiksa ulang di tiap lapisan.</h2>
+        <ol class="path">
+          <li><b>Halaman web</b><span>Tidak menyimpan data dan tidak bisa menjangkau database. Jaringan snet-frontend.</span></li>
+          <li><b>API</b><span>Memeriksa token dan peran pada setiap permintaan, lalu mencatatnya ke log audit. Jaringan snet-api.</span></li>
+          <li><b>Data</b><span>Database dan penyimpanan berkas hanya bisa dijangkau API lewat jaringan privat. Jaringan snet-data.</span></li>
+        </ol>
+      </div>
+    </section>
+    <section class="gate-main">
+      <div class="gate-form">
+        <h1>Masuk ke DocApprove</h1>
+        <p>Gunakan akun Microsoft Entra ID Anda. Verifikasi dua langkah (MFA) akan diminta saat masuk.</p>
+        <button class="btn btn-primary" id="btnSignIn" type="button" onclick="signIn()">Masuk dengan Microsoft</button>
+        <p class="note">Apa yang bisa Anda lakukan setelah masuk ditentukan oleh peran akun: Pegawai, Atasan, atau Admin.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Setelah masuk -->
+  <div class="shell" id="app" hidden>
+    <aside class="rail">
+      <div class="brand">
+        <span class="mark" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="m9 15 2 2 4-4"/></svg></span>
+        DocApprove
+      </div>
+      <nav class="nav" aria-label="Menu utama">
+        <button type="button" data-view="docs" aria-current="page" onclick="showView('docs')">Pengajuan dokumen</button>
+        <button type="button" data-view="audit" onclick="showView('audit')">Audit dan keamanan</button>
+      </nav>
+      <div class="me">
+        <span class="me-name" id="userName"></span>
+        <span class="me-mail" id="userMail"></span>
+        <span class="me-roles"><span id="userRoles"></span><span id="userMfa" hidden>, MFA aktif</span></span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="signOut()">Keluar</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <section id="view-docs">
+        <div class="page-head">
+          <div>
+            <h1>Pengajuan dokumen</h1>
+            <p id="docSummary">Memuat daftar pengajuan…</p>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="openDialog()">Ajukan dokumen</button>
+        </div>
+        <div class="toolbar">
+          <input type="search" id="search" placeholder="Cari judul, pemohon, atau status" oninput="renderDocs()" aria-label="Cari pengajuan" />
+          <button type="button" class="btn btn-outline" onclick="loadDocs()">Segarkan</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Dokumen</th><th>NIK</th><th>Lampiran</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="docTable"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="view-audit" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Audit dan keamanan</h1>
+            <p>Jejak aktivitas aplikasi dan percobaan akses tidak sah. Hanya peran Admin yang bisa membuka log ini. Peran lain ditolak API (403) dan percobaannya tercatat sebagai SECURITY_ALERT.</p>
+          </div>
+          <button type="button" class="btn btn-outline" onclick="loadAuditLogs()">Muat ulang log</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Waktu</th><th>Level</th><th>Peristiwa</th><th>Pelaku</th><th>Permintaan</th><th>Kode</th><th>Pesan</th></tr></thead>
+            <tbody id="logTable"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="docDialog" aria-labelledby="dlgTitle">
+    <form id="docForm" onsubmit="submitDoc(event)">
+      <div class="dlg-head">
+        <h2 id="dlgTitle">Ajukan dokumen</h2>
+        <p>Pengajuan akan diteruskan ke atasan untuk disetujui.</p>
+      </div>
+      <div class="dlg-body">
+        <div class="field">
+          <label for="judul">Judul dokumen</label>
+          <input type="text" id="judul" name="judul" required />
+        </div>
+        <div class="field">
+          <label for="deskripsi">Keterangan</label>
+          <textarea id="deskripsi" name="deskripsi"></textarea>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="nik">NIK pegawai</label>
+            <input type="text" id="nik" name="nik" inputmode="numeric" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="hp">Nomor HP</label>
+            <input type="text" id="hp" name="hp" inputmode="tel" autocomplete="off" />
+          </div>
+        </div>
+        <p class="sub" style="margin-top:-6px">NIK dan nomor HP disimpan terenkripsi dan hanya tampil sebagian.</p>
+        <div class="field">
+          <label for="lampiran">Lampiran</label>
+          <input type="file" id="lampiran" name="lampiran" />
+        </div>
+      </div>
+      <div class="dlg-foot">
+        <button type="button" class="btn btn-outline" onclick="closeDialog()">Batal</button>
+        <button type="submit" class="btn btn-primary" id="btnSubmit">Kirim pengajuan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toasts" role="status" aria-live="polite"></div>
+
+  <script>
+    const cfg = window.APP_CONFIG || {};
+    const API_URL = cfg.API_BASE_URL || 'http://localhost:3000';
+
+    const msalConfig = {
+      auth: {
+        clientId: cfg.FRONTEND_CLIENT_ID || "ISI_FRONTEND_CLIENT_ID",
+        authority: `https://login.microsoftonline.com/${cfg.TENANT_ID || "ISI_TENANT_ID"}`,
+        redirectUri: window.location.origin
+      }
+    };
+    const apiScope = [`api://${cfg.API_CLIENT_ID || "ISI_API_CLIENT_ID"}/access_as_user`];
+    const msalInstance = new msal.PublicClientApplication(msalConfig);
+    let currentAccount = null;
+    let allDocs = [];
+
+    const $ = id => document.getElementById(id);
+    const esc = v => v == null ? '' : String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const emptyRow = (cols, msg) => `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`;
+    const fmtDate = v => v ? new Date(v).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    const isApproved = d => String(d.status || '').toLowerCase() === 'disetujui';
+    const hasRole = r => ((currentAccount && currentAccount.idTokenClaims && currentAccount.idTokenClaims.roles) || []).includes(r);
+
+    function toast(msg, type) {
+      const t = document.createElement('div');
+      t.className = 'toast' + (type === 'err' ? ' err' : '');
+      t.textContent = msg;
+      t.onclick = () => t.remove();
+      $('toasts').appendChild(t);
+      setTimeout(() => t.remove(), type === 'err' ? 8000 : 4500);
+    }
+
+    function setSession(account) {
+      currentAccount = account;
+      $('gate').hidden = !!account;
+      $('app').hidden = !account;
+      if (!account) return;
+      const claims = account.idTokenClaims || {};
+      const roles = claims.roles || [];
+      $('userName').textContent = claims.name || account.name || account.username;
+      $('userMail').textContent = account.username;
+      $('userRoles').textContent = roles.length ? roles.join(', ') : 'Belum ada App Role';
+      $('userMfa').hidden = !(Array.isArray(claims.amr) && claims.amr.includes('mfa'));
+    }
+
+    function showView(name) {
+      $('view-docs').hidden = name !== 'docs';
+      $('view-audit').hidden = name !== 'audit';
+      document.querySelectorAll('.nav button').forEach(b => {
+        if (b.dataset.view === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+      if (name === 'audit') loadAuditLogs();
+    }
+
+    async function signIn() {
+      const btn = $('btnSignIn');
+      btn.disabled = true;
+      try {
+        const r = await msalInstance.loginPopup({ scopes: apiScope });
+        setSession(r.account);
+        showView('docs');
+        await loadDocs();
+      } catch (e) {
+        if (e.errorCode !== 'user_cancelled') toast(`Gagal masuk: ${e.message}`, 'err');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function signOut() {
+      try {
+        await msalInstance.logoutPopup({ account: currentAccount });
+        allDocs = [];
+        setSession(null);
+      } catch (e) {
+        if (e.errorCode !== 'user_cancelled') toast(`Gagal keluar: ${e.message}`, 'err');
+      }
+    }
+
+    async function getAccessToken() {
+      if (!currentAccount) {
+        const accounts = msalInstance.getAllAccounts();
+        if (accounts.length > 0) currentAccount = accounts[0];
+        else throw new Error("Silakan login dengan Entra ID terlebih dahulu!");
+      }
+      try {
+        const r = await msalInstance.acquireTokenSilent({ scopes: apiScope, account: currentAccount });
+        return r.accessToken;
+      } catch (e) {
+        const r = await msalInstance.acquireTokenPopup({ scopes: apiScope, account: currentAccount });
+        return r.accessToken;
+      }
+    }
+
+    async function api(path, options = {}) {
+      const token = await getAccessToken();
+      return fetch(`${API_URL}${path}`, { ...options, headers: { ...(options.headers || {}), 'Authorization': `Bearer ${token}` } });
+    }
+    const readJson = async res => { try { return await res.json(); } catch (e) { return {}; } };
+
+    function openDialog() { $('docDialog').showModal(); $('judul').focus(); }
+    function closeDialog() { $('docDialog').close(); }
+    $('docDialog').addEventListener('click', e => { if (e.target === e.currentTarget) closeDialog(); });
+
+    async function submitDoc(e) {
+      e.preventDefault();
+      const btn = $('btnSubmit');
+      btn.disabled = true;
+      btn.textContent = 'Mengirim…';
+      try {
+        const formData = new FormData();
+        formData.append('judul', $('judul').value);
+        formData.append('deskripsi', $('deskripsi').value);
+        formData.append('nik_pegawai', $('nik').value);
+        formData.append('no_hp', $('hp').value);
+        const file = $('lampiran').files[0];
+        if (file) formData.append('lampiran', file);
+
+        const res = await api('/api/documents', { method: 'POST', body: formData });
+        const data = await readJson(res);
+        if (res.ok) {
+          closeDialog();
+          $('docForm').reset();
+          toast(data.message || 'Pengajuan terkirim.');
+          loadDocs();
+        } else {
+          toast(`Ditolak (${res.status}): ${data.error || 'Pengajuan gagal dikirim.'}`, 'err');
+        }
+      } catch (err) {
+        toast(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kirim pengajuan';
+      }
+    }
+
+    async function loadDocs() {
+      $('docTable').innerHTML = emptyRow(6, 'Memuat…');
+      try {
+        const res = await api('/api/documents');
+        const data = await readJson(res);
+        if (!res.ok || !Array.isArray(data)) {
+          allDocs = [];
+          $('docTable').innerHTML = emptyRow(6, 'Daftar tidak bisa dimuat.');
+          $('docSummary').textContent = 'Daftar pengajuan tidak tersedia';
+          toast(`Ditolak (${res.status}): ${data.error || 'Gagal memuat daftar.'}`, 'err');
+          return;
+        }
+        allDocs = data;
+        renderDocs();
+      } catch (err) {
+        $('docTable').innerHTML = emptyRow(6, 'Daftar tidak bisa dimuat.');
+        toast(err.message, 'err');
+      }
+    }
+
+    function renderDocs() {
+      const q = $('search').value.toLowerCase().trim();
+      const rows = q ? allDocs.filter(d => [d.judul, d.pemohon_email, d.status].some(v => v && String(v).toLowerCase().includes(q))) : allDocs;
+      const pending = allDocs.filter(d => !isApproved(d)).length;
+      $('docSummary').textContent = allDocs.length ? `${allDocs.length} pengajuan, ${pending} menunggu persetujuan` : 'Belum ada pengajuan';
+
+      if (!rows.length) {
+        $('docTable').innerHTML = emptyRow(6, allDocs.length ? 'Tidak ada pengajuan yang cocok dengan pencarian.' : 'Belum ada pengajuan. Pilih Ajukan dokumen untuk membuat yang pertama.');
+        return;
+      }
+      $('docTable').innerHTML = rows.map(d => {
+        const ok = isApproved(d);
+        return `
+          <tr>
+            <td>${esc(d.id)}</td>
+            <td>
+              <span class="title">${esc(d.judul)}</span>
+              <span class="sub">${esc(d.pemohon_email)}, ${fmtDate(d.created_at)}</span>
+            </td>
+            <td>${esc(d.nik_pegawai || '-')}</td>
+            <td>${d.blob_name ? `<button type="button" class="link-btn" onclick="downloadAttachment(${Number(d.id)})">Unduh</button>` : '<span class="sub">Tidak ada</span>'}</td>
+            <td>
+              <span class="st ${ok ? 'st-ok' : 'st-wait'}">${ok
+                ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Disetujui'
+                : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Menunggu'}</span>
+              ${d.disetujui_oleh ? `<span class="sub">oleh ${esc(d.disetujui_oleh)}</span>` : ''}
+            </td>
+            <td>${ok ? '<span class="sub">Selesai</span>' : `<button type="button" class="btn btn-sm btn-approve" onclick="approveDoc(${Number(d.id)}, this)" title="Hanya peran Atasan dan Admin yang diizinkan">Setujui</button>`}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    async function downloadAttachment(id) {
+      try {
+        const res = await api(`/api/documents/${id}/attachment`);
+        if (!res.ok) {
+          const err = await readJson(res);
+          return toast(`Akses ditolak (${res.status}): ${err.error || 'Lampiran tidak bisa diunduh.'}`, 'err');
+        }
+        const blob = await res.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `lampiran-dokumen-${id}`;
+        a.click();
+        setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+      } catch (e) {
+        toast(e.message, 'err');
+      }
+    }
+
+    async function approveDoc(id, btn) {
+      if (btn) btn.disabled = true;
+      try {
+        const res = await api(`/api/documents/${id}/approve`, { method: 'PUT' });
+        const data = await readJson(res);
+        if (res.ok) toast(data.message || `Dokumen #${id} disetujui.`);
+        else toast(`Ditolak (${res.status}): ${data.error || 'Persetujuan gagal.'}`, 'err');
+      } catch (e) {
+        toast(e.message, 'err');
+      }
+      loadDocs();
+    }
+
+    async function loadAuditLogs() {
+      const tbody = $('logTable');
+      tbody.innerHTML = emptyRow(7, 'Memuat…');
+      try {
+        const res = await api('/api/audit-logs');
+        const data = await readJson(res);
+        if (!res.ok) {
+          tbody.innerHTML = emptyRow(7, `Akses ditolak (${res.status}). ${esc(data.error || 'Peran Anda tidak diizinkan melihat log ini.')}`);
+          return toast(`Ditolak (${res.status}): ${data.error || 'Tidak diizinkan.'}`, 'err');
+        }
+        if (!data.length) { tbody.innerHTML = emptyRow(7, 'Belum ada catatan.'); return; }
+        tbody.innerHTML = data.map(log => {
+          const alert = log.level === 'SECURITY_ALERT';
+          return `
+            <tr class="${alert ? 'alert' : ''}">
+              <td style="white-space:nowrap">${new Date(log.timestamp).toLocaleString('id-ID')}</td>
+              <td><span class="st ${alert ? 'st-bad' : 'st-info'}">${esc(log.level)}</span></td>
+              <td>${esc(log.event_type)}</td>
+              <td>${esc(log.actor)}<span class="sub">${esc(log.roles || 'tanpa peran')}</span></td>
+              <td style="white-space:nowrap">${esc(log.method)} ${esc(log.path)}<span class="sub">${esc(log.client_ip || '')}</span></td>
+              <td class="code">${esc(log.status_code)}</td>
+              <td>${esc(log.message)}</td>
+            </tr>`;
+        }).join('');
+      } catch (e) {
+        tbody.innerHTML = emptyRow(7, 'Log tidak bisa dimuat.');
+        toast(e.message, 'err');
+      }
+    }
+
+    // Pulihkan sesi bila pengguna sudah login sebelumnya
+    (function restore() {
+      const accounts = msalInstance.getAllAccounts();
+      if (accounts.length > 0) { setSession(accounts[0]); loadDocs(); }
+    })();
+  </script>
+</body>
+</html>
